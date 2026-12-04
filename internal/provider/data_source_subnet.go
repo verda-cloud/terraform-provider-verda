@@ -30,6 +30,7 @@ import (
 
 var _ datasource.DataSource = &SubnetDataSource{}
 var _ datasource.DataSourceWithConfigValidators = &SubnetDataSource{}
+var _ datasource.DataSourceWithValidateConfig = &SubnetDataSource{}
 
 func NewSubnetDataSource() datasource.DataSource {
 	return &SubnetDataSource{}
@@ -60,13 +61,16 @@ func (d *SubnetDataSource) Metadata(ctx context.Context, req datasource.Metadata
 func (d *SubnetDataSource) Schema(ctx context.Context, req datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Looks up a subnet of a Verda private network by ID, by name, or as the private network's default " +
-			"subnet in a location. Set `private_network_id` and exactly one of `id`, `name` or `default` " +
-			"(`default` also needs `location`).",
+			"subnet in a location. Set exactly one of `id`, `name` or `default` (`default` also needs `location`). " +
+			"`private_network_id` is required with `name` and `default`; with `id` it is optional, and the provider " +
+			"searches the project's private networks for the subnet when it is left out.",
 
 		Attributes: map[string]schema.Attribute{
 			"private_network_id": schema.StringAttribute{
-				Required:            true,
-				MarkdownDescription: "ID of the private network to search",
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "ID of the private network to search. Required with `name` and `default`. " +
+					"With `id` it can be left out: the provider then finds the subnet's private network and sets this attribute.",
 			},
 			"id": schema.StringAttribute{
 				Optional:            true,
@@ -129,6 +133,21 @@ func (d *SubnetDataSource) ConfigValidators(ctx context.Context) []datasource.Co
 	}
 }
 
+func (d *SubnetDataSource) ValidateConfig(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
+	var data SubnetDataSourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// Unknown values are checked once they are known.
+	byNameOrDefault := !data.Name.IsNull() || !data.Default.IsNull()
+	if data.PrivateNetworkID.IsNull() && byNameOrDefault {
+		resp.Diagnostics.AddAttributeError(path.Root("private_network_id"), "Missing private_network_id",
+			"private_network_id is required to look up a subnet by name or as the default subnet. "+
+				"Only a lookup by id can leave it out.")
+	}
+}
+
 func (d *SubnetDataSource) Configure(ctx context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
@@ -165,7 +184,11 @@ func (d *SubnetDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	var subnet *verda.Subnet
 	var err error
 	if !data.ID.IsNull() {
-		subnet, err = d.client.PrivateNetworks.GetSubnetByID(ctx, privateNetworkID, data.ID.ValueString())
+		if privateNetworkID == "" {
+			privateNetworkID, subnet, err = findSubnetByID(ctx, d.client.PrivateNetworks, data.ID.ValueString())
+		} else {
+			subnet, err = d.client.PrivateNetworks.GetSubnetByID(ctx, privateNetworkID, data.ID.ValueString())
+		}
 		if err == nil && location != "" && subnet.Location.Code != location {
 			err = fmt.Errorf("subnet %s is in %s, not %s", subnet.ID, subnet.Location.Code, location)
 		}
@@ -182,6 +205,7 @@ func (d *SubnetDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	}
 
 	data.ID = types.StringValue(subnet.ID)
+	data.PrivateNetworkID = types.StringValue(privateNetworkID)
 	data.Location = types.StringValue(subnet.Location.Code)
 	data.Name = types.StringValue(subnet.Name)
 	data.CIDR = types.StringValue(subnet.CIDR)
@@ -194,4 +218,32 @@ func (d *SubnetDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		data.DefaultRouteInstanceID = types.StringValue(subnet.DefaultRouteInstance.ID)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+// subnetLister is the part of the private network API that findSubnetByID needs.
+type subnetLister interface {
+	Get(ctx context.Context) ([]verda.PrivateNetwork, error)
+	GetSubnets(ctx context.Context, networkID string) ([]verda.Subnet, error)
+}
+
+// findSubnetByID finds a subnet by ID in any of the project's private networks and returns
+// the ID of the private network it belongs to. The API only serves subnets under their
+// private network, so this lists the networks and searches their subnets.
+func findSubnetByID(ctx context.Context, api subnetLister, subnetID string) (string, *verda.Subnet, error) {
+	networks, err := api.Get(ctx)
+	if err != nil {
+		return "", nil, fmt.Errorf("listing private networks: %w", err)
+	}
+	for _, network := range networks {
+		subnets, err := api.GetSubnets(ctx, network.ID)
+		if err != nil {
+			return "", nil, fmt.Errorf("listing subnets of private network %s: %w", network.ID, err)
+		}
+		for i := range subnets {
+			if subnets[i].ID == subnetID {
+				return network.ID, &subnets[i], nil
+			}
+		}
+	}
+	return "", nil, fmt.Errorf("no subnet %s in any private network of the project", subnetID)
 }

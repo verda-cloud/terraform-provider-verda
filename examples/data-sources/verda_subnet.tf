@@ -16,6 +16,19 @@ data "verda_subnet" "app" {
   location           = "FIN-03"
 }
 
+# A subnet by ID alone: the provider finds its private network
+data "verda_subnet" "by_id" {
+  id = "sn_abc123"
+}
+
+output "subnet_location" {
+  value = data.verda_subnet.by_id.location
+}
+
+output "subnet_private_network_id" {
+  value = data.verda_subnet.by_id.private_network_id
+}
+
 output "free_ips" {
   value = data.verda_subnet.default.total_ip_count - data.verda_subnet.default.used_ip_count
 }
