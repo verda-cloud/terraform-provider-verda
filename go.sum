@@ -67,6 +67,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/verda-cloud/verdacloud-sdk-go v1.7.1 h1:rgYBNMWSJ9IZsZspdQF0TvWBXB2Td2v00d07TJqstCA=
 github.com/verda-cloud/verdacloud-sdk-go v1.7.1/go.mod h1:1APG3X5TXhXpUp1dhgemElaj/6bw+OaKeQ+Ze/0/Cyc=
+github.com/verda-cloud/verdacloud-sdk-go v1.11.0 h1:gKIR4Ha1EV0jNqPu1wjAuJg6DpCn3+KBosemiogc8T4=
+github.com/verda-cloud/verdacloud-sdk-go v1.11.0/go.mod h1:bMpfMz7QGolkn8J8UdwezLQ6aPJV9X0WAlEx6shu2tw=
 github.com/vmihailenco/msgpack/v5 v5.4.1 h1:cQriyiUvjTwOHg8QZaPihLWeRAAVoCpE00IUPn0Bjt8=
 github.com/vmihailenco/msgpack/v5 v5.4.1/go.mod h1:GaZTsDaehaPpQVyxrf5mtQlH+pc21PIudVV/E3rRQok=
 github.com/vmihailenco/tagparser/v2 v2.0.0 h1:y09buUbR+b5aycVFQs/g70pqKVZNBmxwAhO7/IwNM9g=
