@@ -106,7 +106,8 @@ curl -H "Authorization: Bearer $TOKEN" https://api.verda.com/v1/images
 curl -H "Authorization: Bearer $TOKEN" https://api.verda.com/v1/locations
 ```
 
-For full API documentation, visit: [Verda API Reference](https://api.verda.com/v1/docs#tag/instance-types)
+For full API documentation, visit: [Verda API Reference](https://api.verda.com/v1/docs#tag/instance-types).
+When creating a new instance, you must use the `image_type` field of the `v1/images` endpoint as the value for `image`, not the name of the image.
 
 ## Schema
 
