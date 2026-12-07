@@ -102,8 +102,8 @@ resource "verda_instance" "server" {
 
 ### Required
 
-- `name` (String) Name of the startup script.
-- `script` (String) Script content to execute on instance startup. Must start with a shebang (e.g., `#!/bin/bash`).
+- `name` (String) Name of the startup script. Changing this forces a new resource to be created.
+- `script` (String) Script content to execute on instance startup. Must start with a shebang (e.g., `#!/bin/bash`). Changing this forces a new resource to be created.
 
 ### Read-Only
 

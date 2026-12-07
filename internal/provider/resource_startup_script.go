@@ -62,16 +62,25 @@ func (r *StartupScriptResource) Schema(ctx context.Context, req resource.SchemaR
 				},
 			},
 			"name": schema.StringAttribute{
-				MarkdownDescription: "Name of the startup script",
+				MarkdownDescription: "Name of the startup script. Changing this forces a new resource to be created.",
 				Required:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
 			},
 			"script": schema.StringAttribute{
-				MarkdownDescription: "Script content to execute on instance startup",
+				MarkdownDescription: "Script content to execute on instance startup. Changing this forces a new resource to be created.",
 				Required:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
 			},
 			"created_at": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "Creation timestamp",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 		},
 	}
@@ -153,7 +162,9 @@ func (r *StartupScriptResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	// Startup scripts cannot be updated in the Verda API, only deleted and recreated
+	// Startup scripts cannot be updated in the Verda API. All configurable
+	// attributes are marked RequiresReplace, so Terraform plans a replacement
+	// instead of calling Update. This is only reached if that invariant breaks.
 	resp.Diagnostics.AddError(
 		"Update Not Supported",
 		"Startup scripts cannot be updated. Please delete and recreate the resource.",
