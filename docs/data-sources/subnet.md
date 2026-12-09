@@ -7,7 +7,7 @@ description: |-
 
 # verda_subnet (Data Source)
 
-Looks up a subnet of a Verda private network by ID, by name, or as the private network's default subnet in a location. Set `private_network_id` and exactly one of `id`, `name` or `default = true`. `default` also needs `location`; with `id` or `name`, `location` narrows the search.
+Looks up a subnet of a Verda private network by ID, by name, or as the private network's default subnet in a location. Set exactly one of `id`, `name` or `default = true`. `default` also needs `location`; with `id` or `name`, `location` narrows the search. `name` and `default` need `private_network_id`; with `id` it is optional.
 
 -> **Note:** Verda Private Networks are rolling out across the Verda fleet: they are available in `FIN-03` today, with more locations coming. The locations API reports `is_private_networks_enabled` for each location.
 
@@ -31,6 +31,29 @@ output "free_ips" {
 }
 ```
 
+### By ID Only
+
+When you only have a subnet ID, for example as a module input, leave out `private_network_id`. The provider finds the subnet's private network and exports its ID along with the subnet's location:
+
+```terraform
+variable "subnet_id" {
+  type = string
+}
+
+data "verda_subnet" "this" {
+  id = var.subnet_id
+}
+
+resource "verda_network_route" "egress" {
+  private_network_id = data.verda_subnet.this.private_network_id
+  subnet_id          = data.verda_subnet.this.id
+  destination        = "0.0.0.0/0"
+  instance_id        = verda_instance.nat.id
+}
+```
+
+The API only serves subnets under their private network, so this lookup lists the project's private networks and their subnets. Set `private_network_id` when you know it to read the subnet directly.
+
 ### By Name
 
 ```terraform
@@ -45,16 +68,13 @@ The lookup fails unless exactly one subnet matches.
 
 ## Schema
 
-### Required
-
-- `private_network_id` (String) ID of the private network to search.
-
 ### Optional
 
 - `default` (Boolean) Set to `true` to look up the private network's default subnet in `location`. Requires `location`.
 - `id` (String) Subnet identifier (`sn_…`) to look up. Set from the result for other lookups.
 - `location` (String) Location code, e.g. `FIN-03`. Required with `default`; with `id` or `name` it narrows the search.
 - `name` (String) Name of the subnet to look up. Set from the result for other lookups.
+- `private_network_id` (String) ID of the private network to search. Required with `name` and `default`. With `id` it can be left out: the provider then finds the subnet's private network and sets this attribute.
 
 ### Read-Only
 
