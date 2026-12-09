@@ -22,7 +22,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -84,9 +83,10 @@ func (r *PrivateNetworkResource) Schema(ctx context.Context, req resource.Schema
 				Computed: true,
 				MarkdownDescription: "Whether this is the project's default private network. Read-only here; " +
 					"manage it with `verda_private_network_default`.",
-				PlanModifiers: []planmodifier.Bool{
-					boolplanmodifier.UseStateForUnknown(),
-				},
+				// No UseStateForUnknown: a default change in the same apply (via the
+				// *_default resource) can flip this value while an in-place update
+				// runs, so it must be unknown during updates to avoid an
+				// inconsistent-result error.
 			},
 			"created_at": schema.StringAttribute{
 				Computed:            true,
