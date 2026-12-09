@@ -7,7 +7,7 @@ require (
 	github.com/hashicorp/terraform-plugin-framework-timeouts v0.7.0
 	github.com/hashicorp/terraform-plugin-framework-validators v0.19.0
 	github.com/hashicorp/terraform-plugin-go v0.29.0
-	github.com/verda-cloud/verdacloud-sdk-go v1.11.0
+	github.com/verda-cloud/verdacloud-sdk-go v1.12.0
 )
 
 require (
