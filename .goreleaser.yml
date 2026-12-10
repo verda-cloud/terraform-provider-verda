@@ -54,5 +54,9 @@ signs:
       - "${artifact}"
 
 release:
+  # Lets a re-run of the Release workflow's publish job overwrite assets that a
+  # failed run already uploaded. Release notes come from CHANGELOG.md via
+  # --release-notes; do not set changelog.disable, which also drops those notes.
+  replace_existing_artifacts: true
   extra_files:
     - glob: terraform-provider-verda_{{ .Version }}_manifest.json
