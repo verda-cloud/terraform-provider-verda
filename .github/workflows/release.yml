@@ -187,9 +187,10 @@ jobs:
       - name: Copy manifest for release
         run: cp terraform-registry-manifest.json "terraform-provider-verda_${VERSION#v}_manifest.json"
 
-      - uses: goreleaser/goreleaser-action@v6
+      - uses: goreleaser/goreleaser-action@v7
         with:
-          version: latest
+          # Pinned so a goreleaser release cannot change a release unannounced; bump by hand.
+          version: v2.20.5
           args: release --clean --skip=validate --release-notes RELEASE_NOTES.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
