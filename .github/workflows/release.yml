@@ -64,7 +64,7 @@ jobs:
           fi
 
       - name: Install git-cliff
-        run: pip install "git-cliff==2.13.1"
+        run: pip install "git-cliff==2.14.2"
 
       - name: Prepend changelog section
         run: make release VERSION="${VERSION}"

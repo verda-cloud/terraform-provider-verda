@@ -163,7 +163,7 @@ clean-test:
 check-git-cliff:
 	@command -v git-cliff >/dev/null 2>&1 || { \
 		echo "$(RED)Error: git-cliff is not installed$(RESET)"; \
-		echo "Install: pip install git-cliff==2.13.1  OR  brew install git-cliff"; \
+		echo "Install: pip install git-cliff==2.14.2  OR  brew install git-cliff"; \
 		exit 1; \
 	}
 
