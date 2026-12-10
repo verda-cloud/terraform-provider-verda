@@ -179,7 +179,19 @@ Do not push `v*` tags or edit `CHANGELOG.md` by hand. To preview the next sectio
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
-Use a [conventional commit](https://www.conventionalcommits.org/) PR title, e.g. `feat(instances): add the network block` or `fix(volumes): keep detached volumes on destroy`. `feat` lands under Added, `fix` under Fixed, `refactor`, `perf` and `chore(deps)` under Changed; add `!` after the type for a breaking change.
+Use a [conventional commit](https://www.conventionalcommits.org/) PR title, e.g. `feat(instances): add the network block` or `fix(volumes): keep detached volumes on destroy`. The scope is optional; add `!` after the type (`feat!:`) for a breaking change. CI accepts only the types below ([pr-checks.yml](.github/workflows/pr-checks.yml)); [cliff.toml](cliff.toml) picks the CHANGELOG section:
+
+| PR title type | CHANGELOG section |
+|---|---|
+| `feat` | Added |
+| `fix` | Fixed |
+| `refactor`, `perf`, `chore(deps)` | Changed |
+| `docs` | Documentation |
+| `revert` | Reverted |
+| `build`, other `chore` | Other |
+| `ci`, `test`, `chore(release)` | not listed |
+
+CI also fails PRs that edit `CHANGELOG.md`, except release PRs: the Release workflow generates that file.
 
 ## Support
 
