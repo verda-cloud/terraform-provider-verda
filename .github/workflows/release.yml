@@ -189,8 +189,8 @@ jobs:
 
       - uses: goreleaser/goreleaser-action@v7
         with:
-          # Pinned so a goreleaser release cannot change a release unannounced; bump by hand.
-          version: v2.20.5
+          # 2.20.x patch releases only (>=2.20.0 <2.21.0). Bump the minor by hand.
+          version: "~> v2.20"
           args: release --clean --skip=validate --release-notes RELEASE_NOTES.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
