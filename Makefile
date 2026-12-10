@@ -185,8 +185,12 @@ release: check-git-cliff
 		echo "$(RED)Error: no previous v* tag found$(RESET)"; \
 		exit 1; \
 	fi; \
-	if [ "$$(git rev-list --count "$$PREV_TAG..HEAD")" -eq 0 ]; then \
-		echo "$(RED)Error: no commits since $$PREV_TAG$(RESET)"; \
+	if [ "$$(printf '%s\n%s\n' "$$PREV_TAG" "$(VERSION)" | sort -V | tail -n1)" != "$(VERSION)" ]; then \
+		echo "$(RED)Error: $(VERSION) is not newer than the latest tag $$PREV_TAG$(RESET)"; \
+		exit 1; \
+	fi; \
+	if ! git-cliff "$$PREV_TAG..HEAD" --tag "$(VERSION)" --strip header 2>/dev/null | grep -q '^- '; then \
+		echo "$(RED)Error: no changelog entries since $$PREV_TAG (only skipped or no commits)$(RESET)"; \
 		exit 1; \
 	fi; \
 	echo "$(CYAN)Prepending $(VERSION) ($$PREV_TAG..HEAD) to CHANGELOG.md...$(RESET)"; \

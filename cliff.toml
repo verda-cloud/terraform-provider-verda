@@ -24,7 +24,7 @@ body = """
 ### {{ group | striptags | trim | upper_first }}
 
 {% for commit in commits -%}
-- {% if commit.breaking %}**BREAKING:** {% endif %}{% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }} ({{ commit.id | truncate(length=7, end="") }})
+- {% if commit.breaking %}**BREAKING:** {% endif %}{% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim | upper_first }} ({{ commit.id | truncate(length=7, end="") }})
 {% endfor %}
 {%- endfor %}
 """
@@ -35,29 +35,31 @@ conventional_commits = true
 filter_unconventional = false
 require_conventional = false
 split_commits = false
+# The body is kept for parsing so a `BREAKING CHANGE:` footer is seen; the body
+# template prints the first line only.
 commit_preprocessors = [
-    # Keep the subject line only.
-    { pattern = "\n.*", replace = "" },
-    # Drop the trailing PR number, e.g. " (#123)".
+    # Drop the PR number squash merges add, e.g. " (#123)".
     { pattern = "\\s*\\(#\\d+\\)", replace = "" },
 ]
 protect_breaking_commits = true
 filter_commits = false
 topo_order = false
 sort_commits = "oldest"
-# First match wins. The HTML comments fix the order of the groups.
+# Matched against the raw subject. First match wins. `[(:!]` stops `^ci` from
+# matching e.g. "circular"; `(?i)` also catches "Fix:" and git's `Revert "..."`.
+# The HTML comments fix the order of the groups.
 commit_parsers = [
-    { message = "^chore\\(release\\)", skip = true },
-    { message = "^release", skip = true },
+    { message = "(?i)^chore\\(release\\)", skip = true },
+    { message = "(?i)^release[(:! ]", skip = true },
     { message = "^Merge (pull request|branch)", skip = true },
-    { message = "^ci", skip = true },
-    { message = "^test", skip = true },
-    { message = "^feat", group = "<!-- 0 -->Added" },
-    { message = "^fix", group = "<!-- 1 -->Fixed" },
-    { message = "^chore\\(deps\\)", group = "<!-- 2 -->Changed" },
-    { message = "^refactor", group = "<!-- 2 -->Changed" },
-    { message = "^perf", group = "<!-- 2 -->Changed" },
-    { message = "^docs?", group = "<!-- 3 -->Documentation" },
-    { message = "^revert", group = "<!-- 4 -->Reverted" },
+    { message = "(?i)^ci[(:!]", skip = true },
+    { message = "(?i)^test[(:!]", skip = true },
+    { message = "(?i)^feat[(:!]", group = "<!-- 0 -->Added" },
+    { message = "(?i)^fix[(:!]", group = "<!-- 1 -->Fixed" },
+    { message = "(?i)^chore\\(deps\\)", group = "<!-- 2 -->Changed" },
+    { message = "(?i)^refactor[(:!]", group = "<!-- 2 -->Changed" },
+    { message = "(?i)^perf[(:!]", group = "<!-- 2 -->Changed" },
+    { message = "(?i)^docs?[(:!]", group = "<!-- 3 -->Documentation" },
+    { message = "(?i)^revert[(:! ]", group = "<!-- 4 -->Reverted" },
     { message = ".*", group = "<!-- 5 -->Other" },
 ]
