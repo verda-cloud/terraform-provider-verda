@@ -13,9 +13,11 @@
 #   make license       - Add Apache 2.0 headers to Go files (google/addlicense)
 #   make license-check - Verify Go files have license headers (CI)
 #   make clean         - Clean build artifacts
+#   make changelog     - Preview changelog entries since the last release (git-cliff)
+#   make release VERSION=vX.Y.Z - Prepend the release section to CHANGELOG.md (git-cliff)
 #
 
-.PHONY: help build install test test-integration pre-commit lint security fmt license license-check clean clean-test release
+.PHONY: help build install test test-integration pre-commit lint security fmt license license-check clean clean-test changelog check-git-cliff release
 
 # Default target
 .DEFAULT_GOAL := help
@@ -60,7 +62,9 @@ help:
 	@echo "  make deps            Download dependencies"
 	@echo ""
 	@echo "$(GREEN)Release:$(RESET)"
-	@echo "  make release VERSION=vX.Y.Z  Prepare a new release (updates CHANGELOG.md)"
+	@echo "  make changelog       Preview changelog entries since the last release (git-cliff)"
+	@echo "  make release VERSION=vX.Y.Z  Prepend the vX.Y.Z section to CHANGELOG.md (git-cliff)"
+	@echo "                       Releases normally run from the Release workflow; see README."
 	@echo ""
 
 # Build the provider
@@ -154,13 +158,37 @@ clean-test:
 	@echo "$(CYAN)Cleaning test resources...$(RESET)"
 	./scripts/run-integration-tests.sh --cleanup-only
 
-# Release management
-release:
-	@if [ -z "$(VERSION)" ]; then \
-		echo "$(RED)Error: VERSION is required$(RESET)"; \
+# Release management (git-cliff, config in cliff.toml)
+# VERSION has a git-describe default above, so `release` checks its format, not emptiness.
+check-git-cliff:
+	@command -v git-cliff >/dev/null 2>&1 || { \
+		echo "$(RED)Error: git-cliff is not installed$(RESET)"; \
+		echo "Install: pip install git-cliff==2.13.1  OR  brew install git-cliff"; \
+		exit 1; \
+	}
+
+changelog: check-git-cliff
+	@git-cliff --unreleased --strip header
+
+release: check-git-cliff
+	@if ! echo "$(VERSION)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$$'; then \
+		echo "$(RED)Error: VERSION must be vX.Y.Z (got '$(VERSION)')$(RESET)"; \
 		echo "Usage: make release VERSION=v1.0.0"; \
 		exit 1; \
 	fi
-	@echo "$(CYAN)Preparing release $(VERSION)...$(RESET)"
-	@./scripts/release.sh $(VERSION)
-	@echo "$(GREEN)Release $(VERSION) prepared. Review CHANGELOG.md and commit.$(RESET)"
+	@if git rev-parse -q --verify "refs/tags/$(VERSION)" >/dev/null; then \
+		echo "$(RED)Error: tag $(VERSION) already exists$(RESET)"; \
+		exit 1; \
+	fi
+	@PREV_TAG=$$(git tag --list 'v*' --sort=-v:refname | head -n1); \
+	if [ -z "$$PREV_TAG" ]; then \
+		echo "$(RED)Error: no previous v* tag found$(RESET)"; \
+		exit 1; \
+	fi; \
+	if [ "$$(git rev-list --count "$$PREV_TAG..HEAD")" -eq 0 ]; then \
+		echo "$(RED)Error: no commits since $$PREV_TAG$(RESET)"; \
+		exit 1; \
+	fi; \
+	echo "$(CYAN)Prepending $(VERSION) ($$PREV_TAG..HEAD) to CHANGELOG.md...$(RESET)"; \
+	git-cliff "$$PREV_TAG..HEAD" --tag "$(VERSION)" --prepend CHANGELOG.md
+	@echo "$(GREEN)CHANGELOG.md updated for $(VERSION). Review it before committing.$(RESET)"
