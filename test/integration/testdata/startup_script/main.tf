@@ -1,6 +1,14 @@
 # Integration test: Startup Script resource
 # This test follows the documentation examples exactly
 
+# Changed via -var on the command line to verify that modifying the script
+# plans a replacement (the Verda API cannot update startup scripts in place).
+variable "startup_script_message" {
+  description = "Message echoed at the end of the startup script"
+  type        = string
+  default     = "Docker installation completed"
+}
+
 resource "verda_startup_script" "test" {
   name   = "integration-test-docker-setup"
   script = <<-EOF
@@ -18,7 +26,7 @@ resource "verda_startup_script" "test" {
     # Add ubuntu user to docker group
     usermod -aG docker ubuntu
 
-    echo "Docker installation completed"
+    echo "${var.startup_script_message}"
   EOF
 }
 
