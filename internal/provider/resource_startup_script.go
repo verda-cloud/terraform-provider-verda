@@ -62,14 +62,14 @@ func (r *StartupScriptResource) Schema(ctx context.Context, req resource.SchemaR
 				},
 			},
 			"name": schema.StringAttribute{
-				MarkdownDescription: "Name of the startup script. Changing this forces a new resource to be created.",
+				MarkdownDescription: "Name of the startup script",
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
 			"script": schema.StringAttribute{
-				MarkdownDescription: "Script content to execute on instance startup. Changing this forces a new resource to be created.",
+				MarkdownDescription: "Script content to execute on instance startup",
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
