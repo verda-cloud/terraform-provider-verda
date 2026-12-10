@@ -18,6 +18,7 @@ package integration
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -222,12 +223,89 @@ func TestStartupScriptResource(t *testing.T) {
 	runTerraform(t, workDir, "apply", "-auto-approve")
 
 	// Verify outputs exist
-	output := runTerraform(t, workDir, "output", "-json")
-	if !strings.Contains(output, "startup_script_id") {
-		t.Error("Expected startup_script_id in output")
+	originalID := outputString(t, workDir, "startup_script_id")
+	if originalID == "" {
+		t.Fatal("Expected non-empty startup_script_id in output")
+	}
+
+	// Change the script via a command line variable. The Verda API cannot
+	// update startup scripts, so this must be planned as a replacement.
+	updateVar := "-var=startup_script_message=Docker installation completed (updated)"
+	runTerraform(t, workDir, "plan", "-input=false", "-out=update.tfplan", updateVar)
+
+	actions := plannedActions(t, workDir, "update.tfplan", "verda_startup_script.test")
+	if !isReplace(actions) {
+		t.Fatalf("Expected verda_startup_script.test to be replaced, got actions %v", actions)
+	}
+	t.Logf("Plan marks verda_startup_script.test for replacement: %v", actions)
+
+	// Apply the saved plan and verify a new script was created
+	runTerraform(t, workDir, "apply", "-input=false", "update.tfplan")
+
+	updatedID := outputString(t, workDir, "startup_script_id")
+	if updatedID == "" {
+		t.Fatal("Expected non-empty startup_script_id after update")
+	}
+	if updatedID == originalID {
+		t.Errorf("Expected a new startup_script_id after replacement, still %s", originalID)
+	}
+
+	// A subsequent plan with the same variable must be empty
+	runTerraform(t, workDir, "plan", "-input=false", "-out=noop.tfplan", updateVar)
+	if actions := plannedActions(t, workDir, "noop.tfplan", "verda_startup_script.test"); !isNoOp(actions) {
+		t.Errorf("Expected no changes after update, got actions %v", actions)
 	}
 
 	t.Log("Startup Script resource test passed")
+}
+
+// outputString returns the string value of a terraform output
+func outputString(t *testing.T, dir, name string) string {
+	t.Helper()
+
+	raw := runTerraform(t, dir, "output", "-json", name)
+	var value string
+	if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		t.Fatalf("Failed to parse output %q (%s): %v", name, raw, err)
+	}
+	return value
+}
+
+// plannedActions returns the planned actions for a resource address in a saved plan file
+func plannedActions(t *testing.T, dir, planFile, address string) []string {
+	t.Helper()
+
+	raw := runTerraform(t, dir, "show", "-json", planFile)
+	var plan struct {
+		ResourceChanges []struct {
+			Address string `json:"address"`
+			Change  struct {
+				Actions []string `json:"actions"`
+			} `json:"change"`
+		} `json:"resource_changes"`
+	}
+	if err := json.Unmarshal([]byte(raw), &plan); err != nil {
+		t.Fatalf("Failed to parse plan %s: %v", planFile, err)
+	}
+	for _, rc := range plan.ResourceChanges {
+		if rc.Address == address {
+			return rc.Change.Actions
+		}
+	}
+	t.Fatalf("Resource %s not found in plan %s", address, planFile)
+	return nil
+}
+
+// isReplace reports whether the planned actions describe a replacement
+func isReplace(actions []string) bool {
+	return len(actions) == 2 &&
+		((actions[0] == "delete" && actions[1] == "create") ||
+			(actions[0] == "create" && actions[1] == "delete"))
+}
+
+// isNoOp reports whether the planned actions describe no change
+func isNoOp(actions []string) bool {
+	return len(actions) == 1 && actions[0] == "no-op"
 }
 
 // TestVolumeResource tests the volume resource following documentation examples
