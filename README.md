@@ -181,7 +181,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 Use a [conventional commit](https://www.conventionalcommits.org/) PR title, e.g. `feat(instances): add the network block` or `fix(volumes): keep detached volumes on destroy`. `feat` lands under Added, `fix` under Fixed, `refactor`, `perf` and `chore(deps)` under Changed; add `!` after the type for a breaking change.
 
-CI checks the PR title format and fails PRs that edit `CHANGELOG.md`; the Release workflow generates that file.
+CI checks the PR title format and fails PRs that edit `CHANGELOG.md`, except release PRs: the Release workflow generates that file. Titles like `build:` or plain `chore:` are allowed and land under Other.
 
 ## Support
 
