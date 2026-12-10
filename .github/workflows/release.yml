@@ -21,9 +21,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release
-  cancel-in-progress: false
+# No concurrency group: a group keeps only one pending run, so a queued publish
+# could be cancelled by any other run. Runs for different versions do not conflict.
 
 jobs:
   prepare:
@@ -123,6 +122,29 @@ jobs:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
 
+      # Checks run before the tag push: a failure here leaves nothing to clean up.
+      - name: Check the release PR changed only CHANGELOG.md
+        run: |
+          CHANGED=$(git diff --name-only "${MERGE_SHA}^1" "${MERGE_SHA}")
+          if [[ "$CHANGED" != "CHANGELOG.md" ]]; then
+            echo "::error::A release PR may change only CHANGELOG.md. It changed:"
+            echo "$CHANGED"
+            exit 1
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          awk -v ver="$VERSION" '
+            index($0, "## [" ver "]") == 1 { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > RELEASE_NOTES.md
+          if ! grep -q '^- ' RELEASE_NOTES.md; then
+            echo "::error::No '## [${VERSION}]' section with entries in CHANGELOG.md"
+            exit 1
+          fi
+          cat RELEASE_NOTES.md
+
       # Safe to re-run: a tag already on the merge commit is kept, so a failed
       # goreleaser run can be retried. A tag on any other commit fails the job.
       - name: Tag merge commit
@@ -138,19 +160,6 @@ jobs:
             git tag "${VERSION}" "${MERGE_SHA}"
             git push origin "refs/tags/${VERSION}"
           fi
-
-      - name: Extract release notes from CHANGELOG.md
-        run: |
-          awk -v ver="$VERSION" '
-            index($0, "## [" ver "]") == 1 { found=1; next }
-            found && /^## \[/ { exit }
-            found { print }
-          ' CHANGELOG.md | sed -e '/./,$!d' > RELEASE_NOTES.md
-          if [[ ! -s RELEASE_NOTES.md ]]; then
-            echo "::error::No '## [${VERSION}]' section with content in CHANGELOG.md"
-            exit 1
-          fi
-          cat RELEASE_NOTES.md
 
       - uses: actions/setup-go@v6
         with:
